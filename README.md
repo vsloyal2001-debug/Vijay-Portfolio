@@ -1,4 +1,3 @@
-# Vijay-Portfolio
 <script>
     (function () {
       'use strict';
@@ -487,4 +486,697 @@
           clearTimeout(appState.fallbackTimer);
           appState.fallbackTimer = null;
           setSpeakingVisuals(false);
-          if
+          if (typeof onComplete === 'function') {
+            onComplete();
+          }
+        }
+
+        appState.fallbackTimer = setTimeout(finishStep, estimatedMs + 600);
+
+        if ('speechSynthesis' in window) {
+          try {
+            const utter = new SpeechSynthesisUtterance(text);
+            utter.lang = SPEECH_LOCALES[appState.lang] || 'en-IN';
+            utter.rate = pace;
+            utter.pitch = 1;
+            utter.onstart = function () {
+              setSpeakingVisuals(true, label);
+            };
+            utter.onend = function () {
+              setTimeout(finishStep, 320);
+            };
+            utter.onerror = function () {
+              // Keep timed fallback active so captions & auto-advance continue cleanly
+            };
+            window.speechSynthesis.speak(utter);
+          } catch (err) {
+            // Timed fallback handles progression
+          }
+        }
+      }
+
+      function updateAutomationButtonsUI() {
+        const dict = I18N[appState.lang] || I18N.en;
+        const tourBtn = document.getElementById('autoTourToggleBtn');
+        const tourIcon = document.getElementById('autoTourIcon');
+        const tourText = document.getElementById('autoTourText');
+        const lcIcon = document.getElementById('lifecycleAutoIcon');
+        const lcText = document.getElementById('lifecycleAutoText');
+
+        const isFull = appState.automationMode === 'fullTour';
+        const isLc = appState.automationMode === 'lifecycle';
+
+        if (tourBtn) {
+          if (isFull) tourBtn.classList.add('is-active');
+          else tourBtn.classList.remove('is-active');
+        }
+        if (tourIcon) tourIcon.textContent = isFull ? '⏸' : '▶';
+        if (tourText) tourText.textContent = isFull ? dict.stopTour : dict.startTour;
+
+        if (lcIcon) lcIcon.textContent = isLc ? '⏸' : '▶';
+        if (lcText) lcText.textContent = isLc ? 'Stop 7-Stage Auto-Play' : dict.autoPlayStages;
+      }
+
+      // =========================================================================
+      // 5. PROFILE PHOTO FRAMING ("Vijay Profile (1).png" PRIMARY)
+      // =========================================================================
+      function applyPhotoSource(imgEl) {
+        if (!imgEl) return;
+        imgEl.style.display = 'block';
+        imgEl.dataset.fb1 = '';
+        imgEl.dataset.fb2 = '';
+        imgEl.dataset.fb3 = '';
+        imgEl.dataset.fb4 = '';
+        imgEl.src = 'Vijay Profile (1).png';
+      }
+
+      function setProfilePhotoMode(mode) {
+        const isSuit = mode === 'suit';
+        appState.photoMode = isSuit ? 'suit' : 'portrait';
+
+        const portraitBtn = document.getElementById('viewPortraitBtn');
+        const suitBtn = document.getElementById('viewStandingBtn');
+        const presenterImg = document.getElementById('presenterPhotoImg');
+        const fallbackSvg = document.getElementById('presenterFallbackSvg');
+        const heroImg = document.getElementById('heroStandingPhotoImg');
+        const heroFb = document.getElementById('heroProfileFallback');
+
+        if (portraitBtn && suitBtn) {
+          portraitBtn.className = !isSuit ? 'mode-btn active' : 'mode-btn inactive';
+          suitBtn.className = isSuit ? 'mode-btn active' : 'mode-btn inactive';
+        }
+
+        if (fallbackSvg) fallbackSvg.style.display = 'none';
+        if (heroFb) heroFb.style.display = 'none';
+
+        if (presenterImg) {
+          applyPhotoSource(presenterImg);
+          presenterImg.style.objectPosition = isSuit ? '50% 22%' : '50% 18%';
+        }
+
+        if (heroImg) {
+          applyPhotoSource(heroImg);
+          heroImg.style.objectPosition = isSuit ? '50% 22%' : '50% 18%';
+        }
+      }
+
+      // =========================================================================
+      // 6. 7-STAGE ERP DELIVERY LIFECYCLE BUTTON-BY-BUTTON AUTOMATION
+      // =========================================================================
+      function renderLifecycleStage(idx, shouldScroll) {
+        const stages = RESUME_DATA.lifecycleStages;
+        const safeIdx = ((idx % stages.length) + stages.length) % stages.length;
+        appState.currentStageIdx = safeIdx;
+        const stage = stages[safeIdx];
+
+        document.querySelectorAll('.lifecycle-tab').forEach((btn, i) => {
+          if (i === safeIdx) btn.classList.add('is-active');
+          else btn.classList.remove('is-active');
+        });
+
+        const codeEl = document.getElementById('lifecycleStageCode');
+        const subEl = document.getElementById('lifecycleStageSubtitle');
+        const descEl = document.getElementById('lifecycleStageDesc');
+        const kpiWrap = document.getElementById('lifecycleStageKpis');
+        const kwWrap = document.getElementById('lifecycleStageKeywords');
+
+        if (codeEl) codeEl.textContent = stage.code;
+        if (subEl) subEl.textContent = stage.subtitle;
+        if (descEl) descEl.textContent = stage.description;
+
+        if (kpiWrap) {
+          kpiWrap.innerHTML = '';
+          stage.kpis.forEach((kpi) => {
+            const box = document.createElement('div');
+            box.className = 'lifecycle-kpi-box';
+            box.innerHTML = `<div class="lifecycle-kpi-label">${kpi.label}</div><div class="lifecycle-kpi-val">${kpi.value}</div>`;
+            kpiWrap.appendChild(box);
+          });
+        }
+
+        if (kwWrap) {
+          kwWrap.innerHTML = '';
+          stage.keywords.forEach((kw) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'kw-btn';
+            btn.textContent = kw;
+            btn.addEventListener('click', function () {
+              stopAllAutomation();
+              kwWrap.querySelectorAll('.kw-btn').forEach((b) => b.classList.remove('is-active'));
+              btn.classList.add('is-active');
+              const kwNarration = `In ${stage.code}, my work on ${kw} includes: ${stage.description}`;
+              speakUtterance(kwNarration, `${stage.code} • ${kw}`);
+            });
+            kwWrap.appendChild(btn);
+          });
+        }
+
+        if (shouldScroll) {
+          document.getElementById('lifecycle')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      }
+
+      function playLifecycleStep(idx) {
+        if (appState.automationMode !== 'lifecycle') return;
+        const stages = RESUME_DATA.lifecycleStages;
+        if (idx >= stages.length) {
+          stopAllAutomation();
+          showToast('Completed all 7 ERP Delivery Lifecycle stages.');
+          return;
+        }
+        renderLifecycleStage(idx, true);
+        const stage = stages[idx];
+        updateStatus(`Auto-Playing Lifecycle: ${stage.code}`);
+        speakUtterance(stage.narration, stage.code, function () {
+          if (appState.automationMode === 'lifecycle') {
+            playLifecycleStep(idx + 1);
+          }
+        });
+      }
+
+      function startLifecycleAutoPlay() {
+        stopAllAutomation();
+        appState.automationMode = 'lifecycle';
+        updateAutomationButtonsUI();
+        showToast('Starting button-by-button automation across all 7 Lifecycle stages...');
+        playLifecycleStep(0);
+      }
+
+      // =========================================================================
+      // 7. CLICKABLE KPI CARDS & KPI AUTO-NARRATION
+      // =========================================================================
+      function clearKpiHighlights() {
+        document.querySelectorAll('.kpi-card').forEach((card) => card.classList.remove('is-narrating'));
+      }
+
+      function narrateSingleKpi(idx, onComplete) {
+        const cards = document.querySelectorAll('.kpi-card');
+        clearKpiHighlights();
+        const card = cards[idx];
+        if (card) {
+          card.classList.add('is-narrating');
+        }
+        const text = RESUME_DATA.kpiNarrations[idx] || '';
+        speakUtterance(text, `KPI 0${idx + 1} / 04`, function () {
+          if (card) card.classList.remove('is-narrating');
+          if (typeof onComplete === 'function') onComplete();
+        });
+      }
+
+      function playKpiStep(idx) {
+        if (appState.automationMode !== 'kpis') return;
+        if (idx >= RESUME_DATA.kpiNarrations.length) {
+          stopAllAutomation();
+          showToast('Completed all KPI achievement narrations.');
+          return;
+        }
+        document.getElementById('achievements')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        updateStatus(`Narrating KPI ${idx + 1} of 4`);
+        narrateSingleKpi(idx, function () {
+          if (appState.automationMode === 'kpis') {
+            playKpiStep(idx + 1);
+          }
+        });
+      }
+
+      function startKpiAutoNarration() {
+        stopAllAutomation();
+        appState.automationMode = 'kpis';
+        updateAutomationButtonsUI();
+        showToast('Auto-narrating all 4 Key Achievement KPIs...');
+        playKpiStep(0);
+      }
+
+      // =========================================================================
+      // 8. FULL PORTFOLIO AUTO-TOUR (SECTIONS + LIFECYCLE STAGES + KPIs)
+      // =========================================================================
+      function buildFullTourQueue() {
+        const queue = [];
+        queue.push({
+          sectionId: 'top',
+          label: '01 • Hero & Identity',
+          text: RESUME_DATA.chapters[0].text
+        });
+        queue.push({
+          sectionId: 'summary',
+          label: '02 • Professional Summary',
+          text: RESUME_DATA.chapters[1].text
+        });
+        RESUME_DATA.lifecycleStages.forEach((st, idx) => {
+          queue.push({
+            sectionId: 'lifecycle',
+            stageIdx: idx,
+            label: st.code,
+            text: st.narration
+          });
+        });
+        RESUME_DATA.kpiNarrations.forEach((kpiText, idx) => {
+          queue.push({
+            sectionId: 'achievements',
+            kpiIdx: idx,
+            label: `Achievement KPI 0${idx + 1}`,
+            text: kpiText
+          });
+        });
+        queue.push({
+          sectionId: 'experience',
+          label: '05 • Professional Experience',
+          text: RESUME_DATA.chapters[4].text
+        });
+        queue.push({
+          sectionId: 'skills',
+          label: '06 • Technical & Office 365 Skills',
+          text: RESUME_DATA.chapters[5].text
+        });
+        queue.push({
+          sectionId: 'credentials',
+          label: '07 • Certifications & Education',
+          text: RESUME_DATA.chapters[6].text
+        });
+        return queue;
+      }
+
+      function runFullTourStep(stepIdx) {
+        if (appState.automationMode !== 'fullTour') return;
+        const queue = buildFullTourQueue();
+        if (stepIdx >= queue.length) {
+          stopAllAutomation();
+          showToast('Completed full portfolio AI walkthrough.');
+          return;
+        }
+        const item = queue[stepIdx];
+        clearKpiHighlights();
+
+        const targetEl = document.getElementById(item.sectionId);
+        if (targetEl) {
+          targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        if (typeof item.stageIdx === 'number') {
+          renderLifecycleStage(item.stageIdx, false);
+        }
+        if (typeof item.kpiIdx === 'number') {
+          const card = document.querySelectorAll('.kpi-card')[item.kpiIdx];
+          if (card) card.classList.add('is-narrating');
+        }
+
+        updateStatus(`Full Auto-Tour (${stepIdx + 1}/${queue.length}): ${item.label}`);
+        speakUtterance(item.text, item.label, function () {
+          if (appState.automationMode === 'fullTour') {
+            runFullTourStep(stepIdx + 1);
+          }
+        });
+      }
+
+      function startFullAutoTour() {
+        stopAllAutomation();
+        appState.automationMode = 'fullTour';
+        updateAutomationButtonsUI();
+        showToast('Starting full portfolio AI auto-tour...');
+        runFullTourStep(0);
+      }
+
+      function speakChapter(idx) {
+        stopAllAutomation();
+        const chapters = RESUME_DATA.chapters;
+        const safeIdx = ((idx % chapters.length) + chapters.length) % chapters.length;
+        appState.chapterIdx = safeIdx;
+        const ch = chapters[safeIdx];
+        document.getElementById(ch.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        speakUtterance(ch.text, ch.label);
+      }
+
+      // =========================================================================
+      // 9. MULTI-LANGUAGE SWITCHER & VOICE COMMANDS
+      // =========================================================================
+      function applyLanguage(langCode) {
+        const selected = I18N[langCode] ? langCode : 'en';
+        appState.lang = selected;
+        const selEl = document.getElementById('languageSelect');
+        if (selEl) selEl.value = selected;
+
+        const dict = I18N[selected] || I18N.en;
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          const key = el.getAttribute('data-i18n');
+          if (key && Object.prototype.hasOwnProperty.call(dict, key)) {
+            el.textContent = dict[key];
+          }
+        });
+
+        updateAutomationButtonsUI();
+        showToast('Language set to ' + selected.toUpperCase());
+      }
+
+      function executeVoiceCommand(rawText) {
+        const cmd = (rawText || '').toLowerCase().trim();
+        if (!cmd) return;
+
+        if (cmd.includes('start tour') || cmd.includes('full tour') || cmd.includes('auto tour')) {
+          startFullAutoTour();
+        } else if (cmd.includes('play lifecycle') || cmd.includes('lifecycle')) {
+          startLifecycleAutoPlay();
+        } else if (cmd.includes('discover')) {
+          stopAllAutomation();
+          renderLifecycleStage(0, true);
+          speakUtterance(RESUME_DATA.lifecycleStages[0].narration, '01 • DISCOVER');
+        } else if (cmd.includes('design')) {
+          stopAllAutomation();
+          renderLifecycleStage(1, true);
+          speakUtterance(RESUME_DATA.lifecycleStages[1].narration, '02 • DESIGN');
+        } else if (cmd.includes('build')) {
+          stopAllAutomation();
+          renderLifecycleStage(2, true);
+          speakUtterance(RESUME_DATA.lifecycleStages[2].narration, '03 • BUILD');
+        } else if (cmd.includes('test')) {
+          stopAllAutomation();
+          renderLifecycleStage(3, true);
+          speakUtterance(RESUME_DATA.lifecycleStages[3].narration, '04 • TEST');
+        } else if (cmd.includes('deploy')) {
+          stopAllAutomation();
+          renderLifecycleStage(4, true);
+          speakUtterance(RESUME_DATA.lifecycleStages[4].narration, '05 • DEPLOY');
+        } else if (cmd.includes('support')) {
+          stopAllAutomation();
+          renderLifecycleStage(5, true);
+          speakUtterance(RESUME_DATA.lifecycleStages[5].narration, '06 • SUPPORT');
+        } else if (cmd.includes('optimize')) {
+          stopAllAutomation();
+          renderLifecycleStage(6, true);
+          speakUtterance(RESUME_DATA.lifecycleStages[6].narration, '07 • OPTIMIZE');
+        } else if (cmd.includes('kpi') || cmd.includes('achievement')) {
+          startKpiAutoNarration();
+        } else if (cmd.includes('stop')) {
+          stopAllAutomation();
+          showToast('Stopped AI narration & automation.');
+        } else if (cmd.includes('narrat') || cmd.includes('speak')) {
+          speakChapter(appState.chapterIdx || 0);
+        } else if (cmd.includes('experience') || cmd.includes('work')) {
+          document.getElementById('experience')?.scrollIntoView({ behavior: 'smooth' });
+          showToast('Jumped to Experience');
+        } else if (cmd.includes('skill')) {
+          document.getElementById('skills')?.scrollIntoView({ behavior: 'smooth' });
+          showToast('Jumped to Skills');
+        } else if (cmd.includes('education') || cmd.includes('certif')) {
+          document.getElementById('credentials')?.scrollIntoView({ behavior: 'smooth' });
+          showToast('Jumped to Education');
+        } else if (cmd.includes('download') || cmd.includes('cv') || cmd.includes('resume')) {
+          downloadCvFile();
+        } else {
+          showToast('Voice command: ' + cmd);
+        }
+      }
+
+      function initVoiceRecognition() {
+        const btn = document.getElementById('voiceListenBtn');
+        const dot = document.getElementById('micStatusDot');
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+        if (btn) {
+          btn.addEventListener('click', function () {
+            if (!SpeechRec) {
+              showToast('SpeechRecognition unavailable; use the quick command buttons.');
+              return;
+            }
+            if (appState.listening && appState.recognition) {
+              appState.recognition.stop();
+              appState.listening = false;
+              if (dot) {
+                dot.style.background = '#34D399';
+                dot.style.animation = 'none';
+              }
+              return;
+            }
+            try {
+              const rec = new SpeechRec();
+              rec.lang = SPEECH_LOCALES[appState.lang] || 'en-IN';
+              rec.interimResults = false;
+              rec.maxAlternatives = 1;
+
+              rec.onstart = function () {
+                appState.listening = true;
+                if (dot) {
+                  dot.style.background = '#F43F5E';
+                  dot.style.animation = 'micPing 1s cubic-bezier(0, 0, 0.2, 1) infinite';
+                }
+                showToast('Listening... speak a command.');
+              };
+              rec.onresult = function (ev) {
+                const spoken = ev.results[0][0].transcript;
+                executeVoiceCommand(spoken);
+              };
+              rec.onerror = function () {
+                showToast('Mic permission unavailable; use the command chips.');
+              };
+              rec.onend = function () {
+                appState.listening = false;
+                if (dot) {
+                  dot.style.background = '#34D399';
+                  dot.style.animation = 'none';
+                }
+              };
+
+              appState.recognition = rec;
+              rec.start();
+            } catch (e) {
+              showToast('Could not start voice recognition.');
+            }
+          });
+        }
+
+        document.querySelectorAll('.voice-chip').forEach((chip) => {
+          chip.addEventListener('click', function () {
+            executeVoiceCommand(chip.getAttribute('data-voice') || '');
+          });
+        });
+      }
+
+      // =========================================================================
+      // 10. CV MODAL, DOWNLOAD & OFFLINE HTML EXPORT
+      // =========================================================================
+      function openCvModal() {
+        document.getElementById('cvModalBackdrop')?.classList.add('is-open');
+      }
+
+      function closeCvModal() {
+        document.getElementById('cvModalBackdrop')?.classList.remove('is-open');
+      }
+
+      function downloadBlobFile(content, filename, mimeType) {
+        try {
+          const blob = new Blob([content], { type: mimeType });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = filename;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+          showToast('Downloaded ' + filename);
+        } catch (err) {
+          showToast('Download could not be initiated.');
+        }
+      }
+
+      function downloadCvFile() {
+        const bodyHtml = document.getElementById('cvDocumentBody')?.innerHTML || '';
+        const cvDoc = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VIJAY - CV</title>
+  <style>
+    body { font-family: Arial, Helvetica, sans-serif; color: #111; max-width: 860px; margin: 32px auto; padding: 0 20px; line-height: 1.55; }
+    h1 { margin: 0; font-size: 28px; color: #0A0A0E; }
+    h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: #7500C0; border-bottom: 1px solid #ddd; padding-bottom: 4px; margin-top: 20px; }
+    ul { padding-left: 20px; }
+  </style>
+</head>
+<body>${bodyHtml}</body>
+</html>`;
+        downloadBlobFile(cvDoc, 'Vijay_Resume_CV.html', 'text/html;charset=utf-8');
+      }
+
+      function saveOfflinePortfolioHtml() {
+        stopAllAutomation();
+        closeCvModal();
+        const clone = document.documentElement.cloneNode(true);
+        clone.querySelector('#toastBanner')?.classList.remove('is-visible');
+        const fullHtml = '<!DOCTYPE html>\n' + clone.outerHTML;
+        downloadBlobFile(fullHtml, 'index.html', 'text/html;charset=utf-8');
+      }
+
+      // =========================================================================
+      // 11. SCROLL REVEALS, KPI COUNTERS & EVENT WIRING
+      // =========================================================================
+      function runCountersOnce() {
+        document.querySelectorAll('.kpi-counter').forEach((el) => {
+          const target = parseInt(el.getAttribute('data-target') || '0', 10);
+          let val = 0;
+          const step = Math.max(1, target / 20);
+          const timer = setInterval(() => {
+            val += step;
+            if (val >= target) {
+              el.textContent = String(target);
+              clearInterval(timer);
+            } else {
+              el.textContent = String(Math.floor(val));
+            }
+          }, 40);
+        });
+      }
+
+      function initScrollAnimations() {
+        const sections = document.querySelectorAll('.reveal-section');
+        if (!('IntersectionObserver' in window)) {
+          sections.forEach((s) => s.classList.add('is-visible'));
+          runCountersOnce();
+          return;
+        }
+
+        let counted = false;
+        const obs = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              if (entry.isIntersecting) {
+                entry.target.classList.add('is-visible');
+                if (!counted && entry.target.id === 'achievements') {
+                  counted = true;
+                  runCountersOnce();
+                }
+                obs.unobserve(entry.target);
+              }
+            });
+          },
+          { threshold: 0.12 }
+        );
+
+        sections.forEach((s) => obs.observe(s));
+      }
+
+      window.addEventListener('DOMContentLoaded', function () {
+        initSpeechOverlayCanvas();
+        initVoiceRecognition();
+        initScrollAnimations();
+        setProfilePhotoMode('portrait');
+        renderLifecycleStage(0, false);
+
+        document.getElementById('languageSelect')?.addEventListener('change', function (e) {
+          applyLanguage(e.target.value);
+        });
+
+        document.getElementById('narrationBtn')?.addEventListener('click', function () {
+          if (appState.speaking) stopAllAutomation();
+          else speakChapter(appState.chapterIdx || 0);
+        });
+        document.getElementById('stopAllSpeechBtn')?.addEventListener('click', stopAllAutomation);
+        document.getElementById('autoTourToggleBtn')?.addEventListener('click', function () {
+          if (appState.automationMode === 'fullTour') stopAllAutomation();
+          else startFullAutoTour();
+        });
+        document.getElementById('heroStartTourBtn')?.addEventListener('click', startFullAutoTour);
+
+        document.getElementById('prevChapterBtn')?.addEventListener('click', function () {
+          speakChapter(appState.chapterIdx - 1);
+        });
+        document.getElementById('nextChapterBtn')?.addEventListener('click', function () {
+          speakChapter(appState.chapterIdx + 1);
+        });
+
+        document.querySelectorAll('.lifecycle-tab').forEach((btn) => {
+          btn.addEventListener('click', function () {
+            stopAllAutomation();
+            const idx = parseInt(btn.getAttribute('data-stage') || '0', 10);
+            renderLifecycleStage(idx, false);
+            const stage = RESUME_DATA.lifecycleStages[idx];
+            if (stage) {
+              speakUtterance(stage.narration, stage.code);
+            }
+          });
+        });
+
+        document.getElementById('lifecycleAutoPlayBtn')?.addEventListener('click', function () {
+          if (appState.automationMode === 'lifecycle') stopAllAutomation();
+          else startLifecycleAutoPlay();
+        });
+
+        document.getElementById('lifecycleNarrateCurrentBtn')?.addEventListener('click', function () {
+          stopAllAutomation();
+          const stage = RESUME_DATA.lifecycleStages[appState.currentStageIdx || 0];
+          if (stage) speakUtterance(stage.narration, stage.code);
+        });
+
+        document.getElementById('stagePrevBtn')?.addEventListener('click', function () {
+          stopAllAutomation();
+          const prevIdx = appState.currentStageIdx - 1;
+          renderLifecycleStage(prevIdx, false);
+          const stage = RESUME_DATA.lifecycleStages[appState.currentStageIdx];
+          if (stage) speakUtterance(stage.narration, stage.code);
+        });
+
+        document.getElementById('stageNextBtn')?.addEventListener('click', function () {
+          stopAllAutomation();
+          const nextIdx = appState.currentStageIdx + 1;
+          renderLifecycleStage(nextIdx, false);
+          const stage = RESUME_DATA.lifecycleStages[appState.currentStageIdx];
+          if (stage) speakUtterance(stage.narration, stage.code);
+        });
+
+        document.getElementById('autoNarrateKpisBtn')?.addEventListener('click', function () {
+          if (appState.automationMode === 'kpis') stopAllAutomation();
+          else startKpiAutoNarration();
+        });
+
+        document.querySelectorAll('.kpi-card').forEach((card) => {
+          card.addEventListener('click', function () {
+            stopAllAutomation();
+            const idx = parseInt(card.getAttribute('data-kpi-idx') || '0', 10);
+            narrateSingleKpi(idx);
+          });
+        });
+
+        document.getElementById('narrateRole1Btn')?.addEventListener('click', function () {
+          stopAllAutomation();
+          speakUtterance(
+            'Since August 18, 2025, I have worked as an Implementation Engineer at IT Aakash Strategic ERP Private Limited in Mumbai, delivering end-to-end ERP implementations across Construction, EPC, Infrastructure, Manufacturing, Solar, Railway, and Real Estate for India, including SAP PS, MM, FI, and SD equivalents, SQL data validation, JasperSoft Studio MIS dashboards, UAT and SIT testing, and hypercare support.',
+            'Role 01 • IT Aakash Strategic ERP'
+          );
+        });
+
+        document.getElementById('narrateRole2Btn')?.addEventListener('click', function () {
+          stopAllAutomation();
+          speakUtterance(
+            'From August 14, 2022 to August 14, 2025, I served as an ERP Junior Implementation Executive at NWAY Technologies Private Limited in Indore, managing NWAY ERP, PPM, CRM, RMC Plants and Machinery, CHRM, Capital Accounts, and Weighbridge EXE software, engaging CXOs, closing 4 plus Managed Service deals, and delivering user training and ticket support.',
+            'Role 02 • NWAY Technologies'
+          );
+        });
+
+        document.getElementById('togglePresenterCompactBtn')?.addEventListener('click', function () {
+          document.getElementById('presenterBody')?.classList.toggle('is-collapsed');
+        });
+        document.getElementById('viewPortraitBtn')?.addEventListener('click', function () {
+          setProfilePhotoMode('portrait');
+        });
+        document.getElementById('viewStandingBtn')?.addEventListener('click', function () {
+          setProfilePhotoMode('suit');
+        });
+
+        ['topViewCvBtn', 'heroViewBtn', 'footerViewBtn'].forEach((id) => {
+          document.getElementById(id)?.addEventListener('click', openCvModal);
+        });
+        document.getElementById('closeCvModalBtn')?.addEventListener('click', closeCvModal);
+        document.getElementById('cvModalBackdrop')?.addEventListener('click', function (e) {
+          if (e.target === e.currentTarget) closeCvModal();
+        });
+
+        ['topDownloadCvBtn', 'heroDownloadBtn', 'footerDownloadBtn', 'modalDownloadCvBtn'].forEach((id) => {
+          document.getElementById(id)?.addEventListener('click', downloadCvFile);
+        });
+        document.getElementById('modalPrintCvBtn')?.addEventListener('click', function () {
+          window.print();
+        });
+        document.getElementById('saveOfflineHtmlBtn')?.addEventListener('click', saveOfflinePortfolioHtml);
+      });
+    })();
+  </script>
